@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分形树与风场模拟</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>分形树与风场模拟</h1>
+        <div class="main-content">
+            <canvas id="treeCanvas" width="800" height="600"></canvas>
+            <div class="controls">
+                <div class="control-group">
+                    <label>分支角度: <span id="angleValue">25</span>°</label>
+                    <input type="range" id="angleSlider" min="5" max="60" value="25" step="1">
+                </div>
+                <div class="control-group">
+                    <label>长度缩减比: <span id="lengthRatioValue">0.7</span></label>
+                    <input type="range" id="lengthRatioSlider" min="0.5" max="0.9" value="0.7" step="0.01">
+                </div>
+                <div class="control-group">
+                    <label>递归深度: <span id="depthValue">10</span></label>
+                    <input type="range" id="depthSlider" min="3" max="14" value="10" step="1">
+                </div>
+                <div class="control-group">
+                    <label>风力强度: <span id="windValue">0</span></label>
+                    <input type="range" id="windSlider" min="0" max="50" value="0" step="1">
+                </div>
+                <div class="button-group">
+                    <button id="saveConfigBtn">保存配置</button>
+                    <button id="saveScreenshotBtn">保存截图</button>
+                    <button id="loadConfigBtn">加载配置</button>
+                </div>
+                <div id="configList" class="config-list"></div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

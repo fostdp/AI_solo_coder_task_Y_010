@@ -1,0 +1,27 @@
+{
+  "name": "fractal-tree-simulation",
+  "version": "1.0.0",
+  "description": "分形树与风场模拟 - 全栈应用",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/test_fractal_tree.js && node tests/test_modules.js",
+    "test:modules": "node tests/test_modules.js",
+    "test:fractal": "node tests/test_fractal_tree.js",
+    "backend": "node backend/server.js",
+    "backend:dev": "nodemon backend/server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0",
+    "nodemon": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

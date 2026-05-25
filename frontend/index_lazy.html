@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分形树与风场模拟 - 懒加载版</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loading-text {
+            color: white;
+            margin-top: 20px;
+            font-size: 18px;
+        }
+        .module-status {
+            color: rgba(255,255,255,0.7);
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .lazy-badge {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(17, 153, 142, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">🚀 正在加载模块...</div>
+        <div class="module-status" id="moduleStatus">初始化中...</div>
+    </div>
+
+    <div class="lazy-badge">⚡ 懒加载 + 代码拆分</div>
+    
+    <div class="container">
+        <h1>分形树与风场模拟 <small style="font-size: 14px; color: rgba(255,255,255,0.7);">工程化优化版</small></h1>
+        <div class="main-content">
+            <canvas id="treeCanvas" width="800" height="600"></canvas>
+            <div class="controls">
+                <div class="stats-panel" style="background: rgba(0,0,0,0.7); color: white; padding: 10px 15px; border-radius: 8px; font-size: 12px; margin-bottom: 15px;">
+                    <div style="margin: 5px 0; display: flex; justify-content: space-between;">
+                        <span>📦 已加载模块:</span>
+                        <span id="loadedModules">0/5</span>
+                    </div>
+                    <div style="margin: 5px 0; display: flex; justify-content: space-between;">
+                        <span>🌿 树枝数量:</span>
+                        <span id="branchCount">-</span>
+                    </div>
+                    <div style="margin: 5px 0; display: flex; justify-content: space-between;">
+                        <span>🍃 粒子数量:</span>
+                        <span id="particleCount">0</span>
+                    </div>
+                    <div style="margin: 5px 0; display: flex; justify-content: space-between;">
+                        <span>💨 风力偏移:</span>
+                        <span id="windOffset">0</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>分支角度: <span id="angleValue">25</span>°</label>
+                    <input type="range" id="angleSlider" min="5" max="60" value="25" step="1">
+                </div>
+                <div class="control-group">
+                    <label>长度缩减比: <span id="lengthRatioValue">0.7</span></label>
+                    <input type="range" id="lengthRatioSlider" min="0.5" max="0.9" value="0.7" step="0.01">
+                </div>
+                <div class="control-group">
+                    <label>递归深度: <span id="depthValue">10</span></label>
+                    <input type="range" id="depthSlider" min="3" max="14" value="10" step="1">
+                </div>
+                <div class="control-group">
+                    <label>风力强度: <span id="windValue">0</span></label>
+                    <input type="range" id="windSlider" min="0" max="50" value="0" step="1">
+                </div>
+                <div class="button-group">
+                    <button id="saveConfigBtn">保存配置</button>
+                    <button id="saveScreenshotBtn">保存截图</button>
+                    <button id="loadConfigBtn">加载配置</button>
+                </div>
+                <div id="configList" class="config-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        const moduleStatus = document.getElementById('moduleStatus');
+        const loadedModulesEl = document.getElementById('loadedModules');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        
+        let loadedCount = 0;
+        const totalModules = 5;
+        
+        function updateStatus(moduleName) {
+            loadedCount++;
+            moduleStatus.textContent = `正在加载: ${moduleName}`;
+            loadedModulesEl.textContent = `${loadedCount}/${totalModules}`;
+            
+            if (loadedCount >= totalModules) {
+                moduleStatus.textContent = '🎉 所有模块加载完成！';
+                setTimeout(() => {
+                    loadingOverlay.classList.add('hidden');
+                }, 500);
+            }
+        }
+
+        import('./modules/lazyLoader.js').then(async ({ default: moduleLoader }) => {
+            updateStatus('lazyLoader');
+            
+            moduleLoader.preload(['eventbus']);
+            
+            await moduleLoader.load('eventbus');
+            updateStatus('eventbus');
+            
+            const { eventBus } = await import('./modules/EventBus.js');
+            window.eventBus = eventBus;
+            
+            eventBus.subscribe('module:loaded', (name) => {
+                updateStatus(name);
+            });
+            
+            await Promise.all([
+                moduleLoader.load('fractal'),
+                moduleLoader.load('wind'),
+                moduleLoader.load('particles')
+            ]);
+            
+            updateStatus('core-modules');
+            
+            const { default: appModule } = await moduleLoader.load('app');
+            updateStatus('app');
+            
+            console.log('✅ 首屏核心模块加载完成！');
+            console.log('📦 已加载模块:', moduleLoader.getLoadedModules());
+        });
+    </script>
+</body>
+</html>

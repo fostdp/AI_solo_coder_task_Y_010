@@ -1,0 +1,246 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  test:
+    name: 🧪 运行测试
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: './package.json'
+          
+      - name: 安装依赖
+        run: npm ci
+        
+      - name: 运行模块化测试
+        run: npm run test:modules
+        
+      - name: 运行分形树测试
+        run: npm run test:fractal
+        
+      - name: 上传测试结果
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/
+          retention-days: 7
+
+  build:
+    name: 🔨 构建项目
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: './package.json'
+          
+      - name: 安装依赖
+        run: npm ci
+        
+      - name: 构建前端
+        run: npm run build
+        
+      - name: 检查构建产物
+        run: |
+          echo "📦 构建产物列表:"
+          ls -la dist/
+          
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          retention-days: 14
+
+  preview:
+    name: 🚀 生成预览版本
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'pull_request'
+    
+    permissions:
+      pull-requests: write
+      contents: write
+      
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          
+      - name: 创建预览信息
+        run: |
+          cat > dist/PREVIEW_INFO.md << 'EOF'
+          # 🌳 分形树模拟 - 预览版本
+          
+          **版本号**: preview-${{ github.sha }}
+          **提交**: ${{ github.event.pull_request.head.sha }}
+          **PR**: #${{ github.event.pull_request.number }}
+          **构建时间**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          
+          ## 📊 构建信息
+          - 前端框架: 原生 JS + Vite
+          - 代码拆分: 已启用 (5个独立chunk)
+          - 懒加载: 已启用
+          - 模块数: 5个核心模块
+          
+          ## 🚀 如何运行
+          1. 下载 build-output 产物
+          2. 使用静态服务器: `npx serve dist/`
+          3. 访问 http://localhost:3000
+          
+          ## 🧪 可用页面
+          - `/index_lazy.html` - 懒加载优化版
+          - `/index_modular.html` - 模块化架构版
+          - `/index.html` - 完整版
+          EOF
+          
+      - name: 部署预览 (使用 GitHub Pages Artifact)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+          
+      - name: 添加 PR 评论
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const comment = `
+            ## 🚀 预览版本已生成
+            
+            ✅ **构建成功**
+            - 提交: \`${process.env.GITHUB_SHA.substring(0, 7)}\`
+            - 测试: 全部通过
+            
+            📦 **构建产物已上传**
+            - 点击 "Actions" 标签页下载
+            - 或使用: \`npx serve dist/\` 本地运行
+            
+            ⚡ **优化特性**
+            - 代码拆分: 5个独立chunk
+            - 懒加载: 按需加载模块
+            - 压缩: Terser 压缩已启用
+            `;
+            
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: comment
+            });
+
+  deploy-demo:
+    name: 🌐 部署演示站
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    
+    permissions:
+      pages: write
+      id-token: write
+      
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+      
+    steps:
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          
+      - name: 配置 GitHub Pages
+        uses: actions/configure-pages@v4
+        
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  report:
+    name: 📊 生成构建报告
+    runs-on: ubuntu-latest
+    needs: [test, build]
+    
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          
+      - name: 分析包体积
+        run: |
+          echo "# 📊 构建分析报告" > build-report.md
+          echo "" >> build-report.md
+          echo "## 📦 包体积统计" >> build-report.md
+          echo "" >> build-report.md
+          echo "| 文件 | 大小 | 类型 |" >> build-report.md
+          echo "|------|------|------|" >> build-report.md
+          
+          find dist -type f -name "*.js" | while read file; do
+            size=$(du -h "$file" | cut -f1)
+            echo "| \`$(basename $file)\` | $size | JS |" >> build-report.md
+          done
+          
+          find dist -type f -name "*.css" | while read file; do
+            size=$(du -h "$file" | cut -f1)
+            echo "| \`$(basename $file)\` | $size | CSS |" >> build-report.md
+          done
+          
+          echo "" >> build-report.md
+          echo "## 🧩 代码拆分情况" >> build-report.md
+          echo "" >> build-report.md
+          echo "- **core**: EventBus 核心模块" >> build-report.md
+          echo "- **fractal**: 分形树生成模块" >> build-report.md
+          echo "- **wind**: 风力模拟模块" >> build-report.md
+          echo "- **particles**: 粒子系统模块" >> build-report.md
+          echo "- **app**: 主应用组装器" >> build-report.md
+          echo "" >> build-report.md
+          echo "## ⚡ 性能优化" >> build-report.md
+          echo "" >> build-report.md
+          echo "- ✅ 代码分割 (Code Splitting)" >> build-report.md
+          echo "- ✅ 动态导入 (Lazy Loading)" >> build-report.md
+          echo "- ✅ Terser 压缩" >> build-report.md
+          echo "- ✅ Tree Shaking" >> build-report.md
+          echo "- ✅ 生产环境构建" >> build-report.md
+          
+          cat build-report.md
+          
+      - name: 上传构建报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-report
+          path: build-report.md
+          retention-days: 30

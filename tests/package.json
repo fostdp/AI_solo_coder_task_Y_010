@@ -1,0 +1,11 @@
+{
+  "name": "fractal-tree-tests",
+  "version": "1.0.0",
+  "description": "分形树应用测试套件",
+  "scripts": {
+    "test": "node test_fractal_tree.js"
+  },
+  "dependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
